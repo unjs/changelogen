@@ -30,4 +30,16 @@ describe("bumpVersion", () => {
     );
     expect(pkg.version).toBe(version);
   });
+
+  it("does not write package.json in dry-run mode", async () => {
+    const version = await bumpVersion([], config, {
+      type: "minor",
+      dryRun: true,
+    });
+    expect(version).toBe("1.3.0");
+    const pkg = JSON.parse(
+      await readFile(resolve(cwd, "package.json"), "utf8")
+    );
+    expect(pkg.version).toBe("1.2.3");
+  });
 });

@@ -58,6 +58,7 @@ npx changelogen@latest [...args] [--dir <dir>]
 - `--prepatch`: Bump as a semver-prepatch version, can set id with string.
 - `--prerelease`: Bump as a semver-prerelease version, can set id with string.
 - `--hideAuthorEmail`: Do not include author email in changelog if github username cannot be found.
+- `--dry-run`: Show what would happen without writing any files, running git commands, creating a GitHub release or publishing. The computed version and changelog are printed instead.
 
 > [!NOTE]
 > Version numbers starting with `0.` or `0.0.` follow different rules.

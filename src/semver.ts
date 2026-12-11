@@ -37,6 +37,8 @@ export type BumpVersionOptions = {
   type?: SemverBumpType;
   preid?: string;
   suffix?: string | boolean;
+  /** Compute the new version without writing `package.json` */
+  dryRun?: boolean;
 };
 
 export async function bumpVersion(
@@ -82,7 +84,9 @@ export async function bumpVersion(
     `Bumping npm package version from \`${currentVersion}\` to \`${pkg.version}\` (${originalType})`
   );
 
-  await writePackageJSON(config, pkg);
+  if (!opts.dryRun) {
+    await writePackageJSON(config, pkg);
+  }
 
   return pkg.version;
 }

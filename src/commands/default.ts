@@ -42,10 +42,12 @@ const argsSpec = {
   preminor: { type: "optional" },
   prepatch: { type: "optional" },
   prerelease: { type: "optional" },
+  "dry-run": { type: "boolean" },
 } as const satisfies ArgsSpec;
 
 export default async function defaultMain(rawArgs: string[]) {
   const args = parseCliArgs(rawArgs, argsSpec);
+  const dryRun = args["dry-run"] === true;
 
   const cwd = resolve(args._[0] /* bw compat */ || args.dir || "");
   process.chdir(cwd);
@@ -99,14 +101,22 @@ export default async function defaultMain(rawArgs: string[]) {
     }
   }
 
+  if (dryRun) {
+    logger.info("Dry run: nothing will be written, committed or published.");
+  }
+
   // Rename package name optionally
   if (typeof args.nameSuffix === "string") {
-    await renamePackage(config, `-${args.nameSuffix}`);
+    if (dryRun) {
+      logger.info(`[dry-run] Would add -${args.nameSuffix} to package name`);
+    } else {
+      await renamePackage(config, `-${args.nameSuffix}`);
+    }
   }
 
   // Bump version optionally
   if (args.bump || args.release) {
-    const bumpOptions = _getBumpVersionOptions(args);
+    const bumpOptions = { ..._getBumpVersionOptions(args), dryRun };
     const newVersion = await bumpVersion(commits, config, bumpOptions);
     if (!newVersion) {
       consola.error("Unable to bump version based on changes.");
@@ -120,7 +130,7 @@ export default async function defaultMain(rawArgs: string[]) {
 
   // Show changelog in CLI unless bumping or releasing
   const displayOnly = !args.bump && !args.release;
-  if (displayOnly) {
+  if (displayOnly || dryRun) {
     consola.log("\n\n" + markdown + "\n\n");
   }
 
@@ -147,11 +157,27 @@ export default async function defaultMain(rawArgs: string[]) {
       changelogMD += "\n" + markdown + "\n\n";
     }
 
-    await fsp.writeFile(config.output, changelogMD);
+    if (dryRun) {
+      logger.info(`[dry-run] Would write ${config.output}`);
+    } else {
+      await fsp.writeFile(config.output, changelogMD);
+    }
   }
 
   // Commit and tag changes for release mode
-  if (args.release) {
+  if (args.release && dryRun) {
+    const steps = [
+      args.commit !== false && "commit",
+      args.tag !== false && `tag v${config.newVersion}`,
+      args.push === true && "push",
+      args.github !== false &&
+        config.repo?.provider === "github" &&
+        "create GitHub release",
+    ].filter(Boolean);
+    if (steps.length > 0) {
+      logger.info(`[dry-run] Would ${steps.join(", ")}`);
+    }
+  } else if (args.release) {
     if (args.commit !== false) {
       const filesToAdd = [config.output, "package.json"].filter(
         (f) => f && typeof f === "string"
@@ -189,7 +215,9 @@ export default async function defaultMain(rawArgs: string[]) {
   }
 
   // Publish package optionally
-  if (args.publish) {
+  if (args.publish && dryRun) {
+    logger.info("[dry-run] Would publish package to npm");
+  } else if (args.publish) {
     if (args.publishTag) {
       config.publish.tag = args.publishTag;
     }
