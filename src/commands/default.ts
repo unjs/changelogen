@@ -9,8 +9,9 @@ import {
   bumpVersion,
   generateMarkDown,
   BumpVersionOptions,
+  resolveGithubToken,
 } from "..";
-import { npmPublish, renamePackage } from "../package";
+import { npmPublish, readPackageJSON, renamePackage } from "../package";
 import { githubRelease } from "./github";
 import { execCommand } from "../exec";
 import { type Args, type ArgsSpec, parseCliArgs } from "../args";
@@ -108,7 +109,10 @@ export default async function defaultMain(rawArgs: string[]) {
   // Rename package name optionally
   if (typeof args.nameSuffix === "string") {
     if (dryRun) {
-      logger.info(`[dry-run] Would add -${args.nameSuffix} to package name`);
+      const pkg = await readPackageJSON(config);
+      if (!pkg.name?.endsWith(`-${args.nameSuffix}`)) {
+        logger.info(`[dry-run] Would add -${args.nameSuffix} to package name`);
+      }
     } else {
       await renamePackage(config, `-${args.nameSuffix}`);
     }
@@ -166,14 +170,19 @@ export default async function defaultMain(rawArgs: string[]) {
 
   // Commit and tag changes for release mode
   if (args.release && dryRun) {
+    const githubStep =
+      args.github !== false &&
+      config.repo?.provider === "github" &&
+      (config.tokens.github ||
+      (await resolveGithubToken(config).catch(() => undefined))
+        ? "create GitHub release"
+        : "open a link to create the GitHub release manually (no token found)");
     const steps = [
       args.commit !== false && "commit",
       args.tag !== false &&
         `tag ${config.templates.tagBody.replaceAll("{{newVersion}}", config.newVersion)}`,
       args.push === true && "push",
-      args.github !== false &&
-        config.repo?.provider === "github" &&
-        "create GitHub release",
+      githubStep,
     ].filter(Boolean);
     if (steps.length > 0) {
       logger.info(`[dry-run] Would ${steps.join(", ")}`);
