@@ -168,7 +168,8 @@ export default async function defaultMain(rawArgs: string[]) {
   if (args.release && dryRun) {
     const steps = [
       args.commit !== false && "commit",
-      args.tag !== false && `tag v${config.newVersion}`,
+      args.tag !== false &&
+        `tag ${config.templates.tagBody.replaceAll("{{newVersion}}", config.newVersion)}`,
       args.push === true && "push",
       args.github !== false &&
         config.repo?.provider === "github" &&
