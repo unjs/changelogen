@@ -12,6 +12,7 @@ import {
 } from "..";
 import { npmPublish, renamePackage } from "../package";
 import { githubRelease } from "./github";
+import { describePendingChanges } from "../pending";
 import { execCommand } from "../exec";
 import { type Args, type ArgsSpec, parseCliArgs } from "../args";
 
@@ -63,7 +64,9 @@ export default async function defaultMain(rawArgs: string[]) {
   if (args.clean) {
     const dirty = await getCurrentGitStatus(cwd);
     if (dirty) {
-      consola.error("Working directory is not clean.");
+      consola.error(
+        "Working directory is not clean." + describePendingChanges(cwd)
+      );
       process.exit(1);
     }
   }

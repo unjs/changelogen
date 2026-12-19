@@ -39,7 +39,7 @@ npx changelogen@latest [...args] [--dir <dir>]
 - `--from`: Start commit reference. When not provided, **latest git tag** will be used as default.
 - `--to`: End commit reference. When not provided, **latest commit in HEAD** will be used as default.
 - `--dir`: Path to git repository. When not provided, **current working directory** will be used as as default.
-- `--clean`: Determine if the working directory is clean and if it is not clean, exit.
+- `--clean`: Determine if the working directory is clean and if it is not clean, exit. For staged and unstaged text edits, the diagnostic includes the first changed line on each side of the index when available.
 - `--output`: Changelog file name to create or update. Defaults to `CHANGELOG.md` and resolved relative to dir. Use `--no-output` to write to console only.
 - `--noAuthors`: Skip contributors section in changelog.
 - `--bump`: Determine semver change and update version in `package.json`.
