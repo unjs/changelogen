@@ -29,7 +29,7 @@ export interface GitCommit extends RawGitCommit {
 
 export async function getLastGitTag(cwd?: string) {
   try {
-    return execCommand("git describe --tags --abbrev=0", cwd)
+    return execCommand("git describe --tags --abbrev=0", cwd, true)
       ?.split("\n")
       .at(-1);
   } catch {
@@ -38,11 +38,21 @@ export async function getLastGitTag(cwd?: string) {
 }
 
 export function getCurrentGitBranch(cwd?: string) {
-  return execCommand("git rev-parse --abbrev-ref HEAD", cwd);
+  try {
+    return execCommand("git rev-parse --abbrev-ref HEAD", cwd, true);
+  } catch {
+    // No commits yet, so HEAD does not point at a branch.
+    return "";
+  }
 }
 
 export function getCurrentGitTag(cwd?: string) {
-  return execCommand("git tag --points-at HEAD", cwd);
+  try {
+    return execCommand("git tag --points-at HEAD", cwd, true);
+  } catch {
+    // No commits yet, so no tag can point at HEAD.
+    return "";
+  }
 }
 
 export function getCurrentGitRef(cwd?: string) {
@@ -52,12 +62,22 @@ export function getCurrentGitRef(cwd?: string) {
 export function getGitRemoteURL(cwd: string, remote = "origin") {
   return execCommand(
     `git --work-tree="${cwd}" remote get-url "${remote}"`,
-    cwd
+    cwd,
+    true
   );
 }
 
 export async function getCurrentGitStatus(cwd?: string) {
   return execCommand("git status --porcelain", cwd);
+}
+
+function canVerifyRef(ref: string, cwd?: string) {
+  try {
+    execCommand(`git rev-parse --verify "${ref}^{commit}"`, cwd, true);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function getGitDiff(
@@ -66,10 +86,21 @@ export async function getGitDiff(
   cwd?: string
 ): Promise<RawGitCommit[]> {
   // https://git-scm.com/docs/pretty-formats
-  const r = execCommand(
-    `git --no-pager log "${from ? `${from}...` : ""}${to}" --pretty="----%n%s|%h|%an|%ae%n%b" --name-status`,
-    cwd
-  );
+  let r: string;
+  try {
+    r = execCommand(
+      `git --no-pager log "${from ? `${from}...` : ""}${to}" --pretty="----%n%s|%h|%an|%ae%n%b" --name-status`,
+      cwd,
+      true
+    );
+  } catch (error) {
+    // A repo with no commits has no HEAD to log, so there is no diff.
+    // An unknown ref in a repo with commits is a real error.
+    if (!canVerifyRef("HEAD", cwd) && !canVerifyRef(to, cwd)) {
+      return [];
+    }
+    throw error;
+  }
   return r
     .split("----\n")
     .splice(1)
