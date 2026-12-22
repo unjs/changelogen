@@ -1,8 +1,44 @@
 import { promises as fsp } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { parseChangelogMarkdown } from "../src";
+import {
+  generateMarkDown,
+  loadChangelogConfig,
+  parseChangelogMarkdown,
+} from "../src";
+import { testCommits } from "./fixtures/commits";
 
 describe("markdown", () => {
+  test("should keep the spacing after a gitmoji code as written", async () => {
+    const config = await loadChangelogConfig(process.cwd(), {
+      from: "1.0.0",
+      newVersion: "2.0.0",
+      types: { feat: { title: ":sparkles: Enhancements" } },
+    });
+    const commit = (description: string, isBreaking = false) => ({
+      ...testCommits[0],
+      author: { name: "dependabot[bot]", email: "bot@example.com" },
+      scope: "",
+      description,
+      isBreaking,
+    });
+    const contents = await generateMarkDown(
+      [
+        commit(
+          ":rocket: Ship :sparkles: feature, fix :bug:fast, squash :bug:, polish :sparkles:."
+        ),
+        commit("ship :rocket:", true),
+      ],
+      config
+    );
+    const lines = contents.split("\n");
+    expect(lines).toContain("### ✨ Enhancements");
+    expect(lines).toContain(
+      "- 🚀 Ship ✨ feature, fix 🐛fast, squash 🐛, polish ✨."
+    );
+    expect(lines).toContain("#### ⚠️ Breaking Changes");
+    expect(lines.filter((line) => line === "- ⚠️ Ship 🚀")).toHaveLength(2);
+  });
+
   test("should parse markdown", async () => {
     const contents = await fsp.readFile(
       new URL("fixtures/CHANGELOG.md", import.meta.url),
