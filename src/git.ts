@@ -71,10 +71,13 @@ export async function getCurrentGitStatus(cwd?: string) {
   return execCommand("git status --porcelain", cwd);
 }
 
-function canVerifyRef(ref: string, cwd?: string) {
+function isEmptyGitRepo(cwd?: string) {
   try {
-    execCommand(`git rev-parse --verify "${ref}^{commit}"`, cwd, true);
-    return true;
+    execCommand("git rev-parse --git-dir", cwd, true);
+    return (
+      !execCommand("git rev-list --all --max-count=1", cwd, true) &&
+      !execCommand("git tag --list", cwd, true)
+    );
   } catch {
     return false;
   }
@@ -95,8 +98,8 @@ export async function getGitDiff(
     );
   } catch (error) {
     // A repo with no commits has no HEAD to log, so there is no diff.
-    // An unknown ref in a repo with commits is a real error.
-    if (!canVerifyRef("HEAD", cwd) && !canVerifyRef(to, cwd)) {
+    // Outside a repo, or with existing history, this is a real error.
+    if (isEmptyGitRepo(cwd)) {
       return [];
     }
     throw error;

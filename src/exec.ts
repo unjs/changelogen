@@ -2,21 +2,12 @@ import { execSync, spawn } from "node:child_process";
 import { isMacOS, isWindows } from "std-env";
 
 export function execCommand(cmd: string, cwd?: string, quiet = false) {
-  try {
-    return execSync(cmd, {
-      encoding: "utf8",
-      cwd,
-      maxBuffer: 10 * 1024 * 1024 /* 10 Mb */,
-      stdio: quiet ? ["ignore", "pipe", "pipe"] : undefined,
-    }).trim();
-  } catch (error) {
-    // Keep the captured stderr in the message, since quiet mode hides it.
-    const stderr = (error as { stderr?: string }).stderr?.trim();
-    if (quiet && stderr && error instanceof Error) {
-      error.message += `\n${stderr}`;
-    }
-    throw error;
-  }
+  return execSync(cmd, {
+    encoding: "utf8",
+    cwd,
+    maxBuffer: 10 * 1024 * 1024 /* 10 Mb */,
+    stdio: quiet ? ["ignore", "pipe", "pipe"] : undefined,
+  }).trim();
 }
 
 /**
