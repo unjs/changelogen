@@ -1,11 +1,12 @@
 import { execSync, spawn } from "node:child_process";
 import { isMacOS, isWindows } from "std-env";
 
-export function execCommand(cmd: string, cwd?: string) {
+export function execCommand(cmd: string, cwd?: string, quiet = false) {
   return execSync(cmd, {
     encoding: "utf8",
     cwd,
     maxBuffer: 10 * 1024 * 1024 /* 10 Mb */,
+    stdio: quiet ? ["ignore", "pipe", "pipe"] : undefined,
   }).trim();
 }
 

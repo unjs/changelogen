@@ -1,12 +1,18 @@
+import { execSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "pathe";
 import { describe, expect, test } from "vitest";
 import {
   generateMarkDown,
+  getCurrentGitRef,
   getGitDiff,
   loadChangelogConfig,
   parseCommits,
   getRepoConfig,
   formatReference,
 } from "../src";
+import { execCommand } from "../src/exec";
 import { RepoConfig } from "./../src/repo";
 
 describe("git", () => {
@@ -19,6 +25,64 @@ describe("git", () => {
     expect((await getGitDiff(COMMIT_INITIAL, "HEAD")).length + 1).toBe(
       all.length
     );
+  });
+
+  test("handles a git repo with no commits", async () => {
+    const cwd = await mkdtemp(resolve(tmpdir(), "changelogen-empty-"));
+    try {
+      execSync("git init -q", { cwd });
+      expect(await getGitDiff(undefined, "HEAD", cwd)).toEqual([]);
+      expect(getCurrentGitRef(cwd)).toBeFalsy();
+      const config = await loadChangelogConfig(cwd, {});
+      expect(config.from).toBeFalsy();
+      expect(config.to).toBeFalsy();
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test("getGitDiff still throws for an unknown ref", async () => {
+    await expect(getGitDiff(undefined, "no-such-ref-xyz")).rejects.toThrow();
+  });
+
+  test("getGitDiff throws outside a git repo", async () => {
+    const cwd = await mkdtemp(resolve(tmpdir(), "changelogen-no-repo-"));
+    try {
+      await expect(getGitDiff(undefined, "HEAD", cwd)).rejects.toThrow();
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test("getGitDiff throws for an unknown ref on an orphan branch", async () => {
+    const cwd = await mkdtemp(resolve(tmpdir(), "changelogen-orphan-"));
+    try {
+      execSync("git init -q", { cwd });
+      execSync("git config user.email test@example.com", { cwd });
+      execSync("git config user.name Test", { cwd });
+      execSync("git commit -q --allow-empty -m init", { cwd });
+      execSync("git tag v1.0.0", { cwd });
+      execSync("git checkout -q --orphan orphan", { cwd });
+      await expect(
+        getGitDiff("v1.0.0", "no-such-ref-xyz", cwd)
+      ).rejects.toThrow();
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  });
+
+  test("quiet execCommand does not repeat stderr", () => {
+    let message = "";
+    try {
+      execCommand(
+        "git rev-parse --verify no-such-ref-xyz^{commit}",
+        undefined,
+        true
+      );
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message.split("fatal:")).toHaveLength(2);
   });
 
   test("parse commit with emoji", async () => {
