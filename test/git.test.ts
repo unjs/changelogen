@@ -1,3 +1,7 @@
+import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   generateMarkDown,
@@ -20,6 +24,31 @@ describe("git", () => {
       all.length
     );
   });
+
+  test.each(["|", "\u001F"])(
+    "getGitDiff should handle %j in commit messages",
+    async (char) => {
+      const cwd = mkdtempSync(join(tmpdir(), "changelogen-"));
+      try {
+        const git = (args: string) =>
+          execSync(`git ${args}`, { cwd, stdio: "ignore" });
+        git("init");
+        git(
+          `-c user.name="Test User" -c user.email=test@example.com -c commit.gpgsign=false commit --allow-empty -m "feat: support a ${char} b"`
+        );
+
+        const [commit] = await getGitDiff(undefined, "HEAD", cwd);
+        expect(commit.message).toBe(`feat: support a ${char} b`);
+        expect(commit.shortHash).toMatch(/^[\da-f]{7,}$/);
+        expect(commit.author).toEqual({
+          name: "Test User",
+          email: "test@example.com",
+        });
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    }
+  );
 
   test("parse commit with emoji", async () => {
     const rawCommitEmojiList = [
